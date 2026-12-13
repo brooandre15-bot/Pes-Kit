@@ -5,21 +5,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Cek file
-        run: |
-          ok=0
-          for f in settings.gradle.kts build.gradle.kts gradle.properties app/build.gradle.kts app/src/main/AndroidManifest.xml app/src/main/java/com/pes/kit/MainActivity.kt; do
-            [ -s "$f" ] || { echo "::error::File tidak ada atau kosong: $f"; ok=1; }
-          done
-          grep -q 'apply false' build.gradle.kts || { echo "::error::Isi build.gradle.kts di root salah"; ok=1; }
-          grep -q 'namespace' app/build.gradle.kts || { echo "::error::Isi app/build.gradle.kts salah"; ok=1; }
-          exit $ok
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v5
         with: { gradle-version: '8.9' }
-      - run: gradle assembleDebug
+      - name: Ekstrak ZIP dan build
+        shell: bash
+        run: |
+          unzip -o PESKit*.zip -d src
+          cd src
+          gradle assembleDebug 2>&1 | tee build.log || {
+            grep -E -A8 '^e: |What went wrong' build.log | head -n 9 |
+              while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          }
       - uses: actions/upload-artifact@v6
         with:
           name: PESKit-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: src/app/build/outputs/apk/debug/*.apk
